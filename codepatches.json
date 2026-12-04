@@ -23,6 +23,17 @@
 		"Type": 1
     },
     {
+        "Entry": "gml_GlobalScript_LoadSong",
+        "Find": "var chart = read_binary_chart($\"{working_directory}Charts/{arg0}/{arg1}.vsb\");",
+        "ExternalFile": "LoadSong_Mod.gml",
+        "Type": 1
+    },
+    {
+        "Entry": "gml_Object_cc_CleanUp_0",
+        "Value": "csm_chart_clear_source();",
+        "Type": 3
+    },
+    {
         "Entry": "gml_GlobalScript_upload_score",
         "Find": "var song = global.song_list[arg0];",
         "Value": "var song = global.song_list[arg0];if(struct_exists(song,\"is_custom\")) return;",

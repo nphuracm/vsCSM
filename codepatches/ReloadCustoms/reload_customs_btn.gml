@@ -1,13 +1,6 @@
-//[WI.I.P]
-// createButton(
-// {
-//     icon_sprite: sp_icon_csm_reload,
-//     button_text: "Reload Customs",
-    
-//     activate: function()
-//     {
-//         play_se(select);
-//         load_song_information();
-//         return 0;
-//     }
-// });
+createButton(
+{
+    icon_sprite: sp_icon_csm_reload,
+    button_text: "Reload Custom Songs",
+    activate: function() { return csm_reload_menu_action(); }
+});

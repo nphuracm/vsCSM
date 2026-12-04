@@ -1,21 +1,10 @@
-function load_text_chart(path, diff) {
-    var filePath = path + diff + ".vsc";
-    var modfilePath = path + diff + ".vsm";
-    var modDefinition = load_text_mods(path, diff);
-    var map = file_text_open_read(filePath);
+function load_text_chart(path, diff, _source = undefined) {
+    var source = _source == undefined ? new CsmDiskChartSource(path) : _source;
+    var text = source.read_text(diff + ".vsc");
+    if (text == undefined) return 404;
+    var lines = csm_chart_text_lines(text);
+    var modDefinition = load_text_mods(path, diff, source);
     var i = 0;
-    var lines = [];
-
-    if (map == -1) {
-        return 404;
-    }
-
-    while (! file_text_eof(map)) {
-        array_push(lines, file_text_read_string(map));
-        file_text_readln(map);
-    }
-
-    file_text_close(map);
     var _notes = [];
 
     for (i = 0; i < array_length(lines); i++) {

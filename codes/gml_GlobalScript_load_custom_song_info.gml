@@ -1,16 +1,7 @@
 function readCustomSongPackInfo(dir) {
-    var customPackInfo = file_text_open_read(dir + "songpack_info.json");
-    var packInfoJson = "";
-
-    while (! file_text_eof(customPackInfo)) {
-        packInfoJson = packInfoJson + file_text_readln(customPackInfo);
-    }
-
-    var packInfo = json_parse(packInfoJson);
-    if (! variable_struct_exists(packInfo, "songs")) {
-        packInfo.songs = [];
-    }
-    file_text_close(customPackInfo);
+    var packInfo = csm_chart_read_json(new CsmDiskChartSource(dir), "songpack_info.json");
+    if (packInfo == undefined) return undefined;
+    packInfo.songs = [];
     return packInfo;
 }
 
@@ -36,15 +27,8 @@ function loadJacket(path, animated = false) {
 }
 
 function readShatterInfo(dir) {
-    var customSongInfo = file_text_open_read(dir + "shatterinfo.json");
-    var songInfoJson = "";
-
-    while (! file_text_eof(customSongInfo)) {
-        songInfoJson = songInfoJson + file_text_readln(customSongInfo);
-    }
-    file_text_close(customSongInfo);
-
-    var songInfo = json_parse(songInfoJson);
+    var songInfo = csm_chart_read_json(new CsmDiskChartSource(dir), "shatterinfo.json");
+    if (songInfo == undefined) return undefined;
     songInfo.chart_path = dir;
     songInfo.is_custom = true;
     songInfo.song_id = array_length(global.shatter_list);
@@ -88,62 +72,27 @@ function readShatterInfo(dir) {
 
 // Cause many place will call create_shatter_list(), so I had to load the whole Custom Songs again
 function CustomShatterReader() {
-    var customSongPackList = [];
-    if (! directory_exists("Custom Songs/")) {
-        return;
+    var folders = csm_chart_disk_folders("Custom Songs/");
+    for (var i = 0; i < array_length(folders); i++) {
+        var dir = folders[i];
+        csm_append_shatter(dir);
+        if (!file_exists(dir + "songpack_info.json")) continue;
+        var children = csm_chart_disk_folders(dir);
+        for (var j = 0; j < array_length(children); j++) csm_append_shatter(children[j]);
     }
-    var customPath = file_find_first("Custom Songs/*", 16);
-    while (customPath != "") {
-        customPath = "Custom Songs/" + customPath + "/";
+}
 
-        if (file_exists(customPath + "shatterinfo.json")) {
-            var songInfo = readShatterInfo(customPath);
-            array_push(global.shatter_list, songInfo);
-            array_push(global.shatter_order, songInfo.song_id);
-        }
-        else if (file_exists(customPath + "songpack_info.json")) {
-            array_push(customSongPackList, customPath);
-        }
-
-        customPath = file_find_next();
-    }
-    // Packs Loading
-    for (var i = 0; i < array_length(customSongPackList); i++) {
-        var dir = customSongPackList[i];
-        var packCustomPath = file_find_first(dir + "*", 16);
-        while (packCustomPath != "") {
-            packCustomPath = dir + packCustomPath + "/";
-            if (file_exists(packCustomPath + "shatterinfo.json")) {
-                var songInfo = readShatterInfo(packCustomPath);
-                array_push(global.shatter_list, songInfo);
-                array_push(global.shatter_order, songInfo.song_id);
-            }
-            packCustomPath = file_find_next();
-        }
-    }
-    file_find_close();
+function csm_append_shatter(dir) {
+    var song = readShatterInfo(dir);
+    if (song == undefined) return;
+    array_push(global.shatter_list, song);
+    array_push(global.shatter_order, song.song_id);
 }
 
 function readCustomSongInfo(dir) {
-    var songInfo = {};
-    var customSongInfo = file_text_open_read(dir + "info.json");
-    var songInfoJson = "";
-
-    while (! file_text_eof(customSongInfo)) {
-        songInfoJson = songInfoJson + file_text_readln(customSongInfo);
-    }
-    file_text_close(customSongInfo);
-
-    try {
-        songInfoSrc = json_parse(songInfoJson);
-    }
-    catch (e) {
-        WriteInLogWithTag("ERROR", "Error Occured When Parsing: " + dir);
-        WriteInLogWithTag("ERROR_DETAIL", songInfoJson);
-        continue;
-    }
-    songInfo = getGenericSong(-1);
-    // WriteInLogWithTimeAndTag("info copied");
+    var songInfoSrc = csm_chart_read_json(new CsmDiskChartSource(dir), "info.json");
+    if (songInfoSrc == undefined) return undefined;
+    var songInfo = getGenericSong(-1);
     structcpy(songInfoSrc, songInfo);
 
     songInfo.chart_path = dir;
@@ -200,53 +149,28 @@ function readCustomSongInfo(dir) {
 function CustomSongReader() {
     global.custom_song_packs = [];
     var customSongList = [];
-    var customSongPackList = []; // stroage customPaths(songPacks)
-    if (! directory_exists("Custom Songs/")) {
-        return;
+    var folders = csm_chart_disk_folders("Custom Songs/");
+    for (var i = 0; i < array_length(folders); i++) {
+        var song = readCustomSongInfo(folders[i]);
+        if (song == undefined) continue;
+        array_push(customSongList, song.song_id);
+        array_push(global.song_list, song);
     }
-
-    var customPath = file_find_first("Custom Songs/*", 16);
-
-    // Song with no packs Loading && SongPacks Preloading
-    while (customPath != "") {
-        customPath = "Custom Songs/" + customPath + "/";
-        // WriteInLogWithTimeAndTag("Load Normal Info",customPath)
-        if (file_exists(customPath + "info.json")) {
-            array_push(customSongList, array_length(global.song_list));
-            var songInfo = readCustomSongInfo(customPath);
-            array_push(global.song_list, songInfo);
+    for (var i = 0; i < array_length(folders); i++) {
+        var folder = folders[i];
+        var packInfo = readCustomSongPackInfo(folder);
+        if (packInfo == undefined) continue;
+        var children = csm_chart_disk_folders(folder);
+        for (var j = 0; j < array_length(children); j++) {
+            var song = readCustomSongInfo(children[j]);
+            if (song == undefined) continue;
+            array_push(packInfo.songs, song.song_id);
+            array_push(customSongList, song.song_id);
+            array_push(global.song_list, song);
         }
-        else if (file_exists(customPath + "songpack_info.json")) {
-            array_push(customSongPackList, customPath);
-        }
-
-        customPath = file_find_next();
+        if (array_length(packInfo.songs) > 0) array_push(global.custom_song_packs, packInfo);
     }
-    // Packs Loading
-    for (var i = 0; i < array_length(customSongPackList); i++) {
-        var dir = customSongPackList[i];
-        // WriteInLogWithTimeAndTag("Load Normal Pack Info:dir",customPath)
-        var packInfo = readCustomSongPackInfo(dir);
-        var packCustomPath = file_find_first(dir + "*", 16);
-        while (packCustomPath != "") {
-            packCustomPath = dir + packCustomPath + "/";
-            // WriteInLogWithTimeAndTag("Load Normal Pack Info:path",packCustomPath)
-            if (file_exists(packCustomPath + "info.json")) {
-                array_push(packInfo.songs, array_length(global.song_list));
-                array_push(customSongList, array_length(global.song_list));
-                var songInfo = readCustomSongInfo(packCustomPath);
-                array_push(global.song_list, songInfo);
-            }
-            packCustomPath = file_find_next();
-
-        }
-
-        array_push(global.custom_song_packs, packInfo);
-    }
-    ///////
-    file_find_close();
-    array_push(
-        global.custom_song_packs,
-        {name: "All Custom Songs", songs: customSongList, color1: 16777215, color2: 16777215, description: "Custom Songs."}
-    );
+    if (array_length(customSongList) > 0)
+        array_push(global.custom_song_packs,
+            {name: "All Custom Songs", songs: customSongList, color1: 16777215, color2: 16777215, description: "Custom Songs."});
 }

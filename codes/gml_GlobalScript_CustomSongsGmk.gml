@@ -1,4 +1,4 @@
-function load_text_mods(path,diff)
+function load_text_mods(path, diff, _source = undefined)
 {
     var ds_mods = [];
     var ds_mpf = [];
@@ -12,19 +12,14 @@ function load_text_mods(path,diff)
         mods: ds_mods,
         perFrame: ds_mpf,
     };
-    var fileName = path+diff+".vsm";
-    
-    if (!file_exists(fileName)){
-        fileName=path+"GLOBAL.vsm"
-        if (!file_exists(fileName)) return undefined;
-    }
-    
-    var file = file_text_open_read(fileName);
+    var source = _source == undefined ? new CsmDiskChartSource(path) : _source;
+    var lines = csm_chart_mod_lines(source, diff);
+    if (lines == undefined || array_length(lines) == 0) return undefined;
     var mode = "mods";
     var obj_ins = getModGimmickObj(modsDefinition.data.obj);
-    while (!file_text_eof(file))
+    for (var row = 0; row < array_length(lines); row++)
     {
-        var line = file_text_readln(file);
+        var line = lines[row];
         line = string_trim(line);
         
         if (line == "")
@@ -103,7 +98,6 @@ function load_text_mods(path,diff)
             array_push(modsDefinition.perFrame, m);
         }
     }
-    file_text_close(file);
 
     if (obj_ins.isNew) instance_destroy(obj_ins.obj);
     return modsDefinition;
