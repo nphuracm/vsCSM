@@ -16,10 +16,10 @@ function vs_csm_mods_valid(_lines)
             if (line == "mpf") { mpf = true; continue; }
             if (string_starts_with(line, "!"))
             {
-                var header = string_split(string_delete(line, 1, 1), ":");
-                if (array_length(header) != 2) return false;
-                var key = string_trim(header[0]);
-                var value = string_trim(header[1]);
+                var header = vs_csm_mod_header(line);
+                if (header == undefined) return false;
+                var key = header.key;
+                var value = header.value;
                 if (key == "obj")
                 {
                     var obj = asset_get_index(value);
@@ -39,12 +39,9 @@ function vs_csm_mods_valid(_lines)
                 continue;
             }
             if (array_length(fields) != 7) return false;
-            var beats = string_split(fields[0], ":");
-            var first = real(beats[0]);
-            var last = array_length(beats) > 1 ? real(beats[1]) : first;
-            var increment = array_length(beats) > 2 ? real(beats[2]) : 1;
-            if (!(increment > 0 && first >= -10000 && last <= 25000 && last >= first && first + increment > first)) return false;
-            expanded += 1 + floor((last - first) / increment);
+            var span = vs_csm_mod_beat_range(fields[0]);
+            if (span == undefined) return false;
+            expanded += 1 + floor((span.last - span.first) / span.step);
             if (expanded > 12000) return false;
             var proxy = real(fields[6]);
             if (proxy < -1 || proxy != floor(proxy) || proxy >= 256) return false;
@@ -96,11 +93,9 @@ function load_text_mods(path, diff, _source = undefined)
         
         if (string_starts_with(line, "!"))
         {
-            var parts = string_split(string_copy(line, 2, string_length(line) - 1), ":");
-            var key = string_trim(parts[0]);
-            var value = string_trim(parts[1]);
-            variable_struct_set(modsDefinition.data, key, value);
-            if (key=="obj"){
+            var header = vs_csm_mod_header(line);
+            variable_struct_set(modsDefinition.data, header.key, header.value);
+            if (header.key == "obj"){
                 if (obj_ins.isNew) instance_destroy(obj_ins.obj);
                 obj_ins = getModGimmickObj(modsDefinition.data.obj);
             }
@@ -115,16 +110,7 @@ function load_text_mods(path, diff, _source = undefined)
             var to = parts[4];
             var modName = parts[5];
             var proxy = parts[6];
-            var beatParts = string_split(parts[0], ":");
-            var beatStart = real(beatParts[0]);
-            var beatEnd = beatStart;
-            var beatInc = 1;
-            
-            if (array_length(beatParts) > 1)
-                beatEnd = real(beatParts[1]);
-            
-            if (array_length(beatParts) > 2)
-                beatInc = real(beatParts[2]);
+            var span = vs_csm_mod_beat_range(parts[0]);
             
             if (from == "_")
                 from = "573613";
@@ -132,8 +118,15 @@ function load_text_mods(path, diff, _source = undefined)
             if (to == "_")
                 to = "573613";
             
-            for (var i = beatStart; i <= beatEnd; i += beatInc)
+            for (var i = span.first; i <= span.last; i += span.step)
             {
+                // Enforce the budget during expansion as well as validation.
+                if (array_length(modsDefinition.mods) >= 12000 || i + span.step <= i)
+                {
+                    if (obj_ins.isNew) instance_destroy(obj_ins.obj);
+                    show_debug_message("CSM: text modifier expansion exceeds the playback limits");
+                    return undefined;
+                }
                 var ms = 
                 {
                     b: i,
@@ -164,4 +157,40 @@ function load_text_mods(path, diff, _source = undefined)
 
     if (obj_ins.isNew) instance_destroy(obj_ins.obj);
     return modsDefinition;
+}
+
+// Only the first colon separates the key from the value. Section labels can
+// contain more colons or have an empty value.
+function vs_csm_mod_header(_line)
+{
+    var sep = string_pos(":", _line);
+    if (sep < 3) return undefined;
+    var key = string_trim(string_copy(_line, 2, sep - 2));
+    if (key == "") return undefined;
+    return { key: key, value: string_trim(string_delete(_line, 1, sep)) };
+}
+
+function vs_csm_mod_beat_range(_text)
+{
+    var span = string_trim(_text);
+    // Accept start:end:step, start(:end:step), and start(end:step).
+    var open = string_pos("(", span);
+    if (open > 0)
+    {
+        if (open < 2 || !string_ends_with(span, ")")) return undefined;
+        var rest = string_trim(string_copy(span, open + 1, string_length(span) - open - 1));
+        if (string_pos("(", rest) > 0 || string_pos(")", rest) > 0) return undefined;
+        if (string_starts_with(rest, ":")) rest = string_delete(rest, 1, 1);
+        span = string_copy(span, 1, open - 1) + ":" + rest;
+    }
+    var beats = string_split(span, ":");
+    var count = array_length(beats);
+    if (count < 1 || count > 3) return undefined;
+    for (var i = 0; i < count; ++i)
+        if (string_trim(beats[i]) == "") return undefined;
+    var first = real(beats[0]);
+    var last = count > 1 ? real(beats[1]) : first;
+    var step = count > 2 ? real(beats[2]) : 1;
+    if (!(step > 0 && !is_infinity(step) && first >= -10000 && last <= 25000 && last >= first && first + step > first)) return undefined;
+    return { first: first, last: last, step: step };
 }
