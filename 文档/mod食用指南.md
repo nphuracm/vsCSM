@@ -12,6 +12,12 @@
 
 
 
+## 音频引擎
+
+本 mod 内置 Windows VFS 图片解码器，不分发 Reaver Engine。若要用「Custom」引擎游玩自制谱，请安装与游戏版本匹配、支持 CSM VFS 的 **Reaver Engine** DLL。Reaver 不需要附加 GML。没有兼容的 Reaver 时，自制谱使用 GameMaker 音频。这个回退不修改设置，也不影响原版谱。
+
+升级时请先移除旧版 CSM 目录和旧的独立 `CSM-VFS-Image` 插件。若不安装 Reaver，请恢复游戏的原版音频扩展。
+
 ## 格式说明 & 使用指南
  **（注意，格式说明内"//"开头的文字是我为了介绍方便加的注释，实际json文件内不能有注释！）**
 

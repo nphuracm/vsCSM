@@ -22,7 +22,17 @@ Pass paths relative to the chart folder. CSM accepts any file extension and keep
 
 CSM uses `CsmDiskChartSource(root)` for installed custom charts. A provider can construct `CsmMemoryChartSource(sprite_loader)` for temporary playback. The optional sprite callback receives the buffer, its byte count, and the five sprite parameters. It must not retain or delete the buffer.
 
+Without a callback, the memory source uses the bundled CSM VFS Image decoder on Windows. If the decoder cannot load an image, `load_sprite` returns `-1`. On other platforms, provide a callback to load sprites from memory.
+
 Add each file with `add(name, buffer, size, sha1)`. If the file is empty, pass `-1` as its buffer. If `add` returns true, the source owns the buffer. Call `seal()` before use. Bind the source with `csm_chart_bind_source(chart_id, source)` as part of the gameplay launch. Keep the source through restart. Call `close()` after the last use to release its buffers.
+
+## Chart audio
+
+Installed charts use GameMaker stream IDs for loose Ogg files. On Windows, Reaver lets the Custom engine read these streams. Without a compatible Reaver build, CSM uses GameMaker for installed charts. CSM does not change the player's audio setting.
+
+For a memory source, `csm_custom_audio_ready()` reports whether Reaver accepts a buffer. Read the audio with `source.read_buffer(name)`. Pass the buffer ID and `csm_audio_vfs_version()` to `precise_audio_load_sound`. The call returns the decoded duration in seconds or zero on failure. The caller owns the buffer and can erase it after the call.
+
+Call `csm_audio_release()` when playback ends. It frees the engine's decoded PCM. The next load frees it too, but the menu may not load another chart audio.
 
 ## Test
 

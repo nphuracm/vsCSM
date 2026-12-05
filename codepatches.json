@@ -29,6 +29,30 @@
         "Type": 1
     },
     {
+        "Entry": "gml_Object_cc_Create_0",
+        "Find": "global.op_use_gamemaker_audio)",
+        "Value": "csm_use_gamemaker_audio())",
+        "Type": 0
+    },
+    {
+        "Entry": "gml_Object_cc_Step_1",
+        "Find": "global.op_use_gamemaker_audio)",
+        "Value": "csm_use_gamemaker_audio())",
+        "Type": 0
+    },
+    {
+        "Entry": "gml_Object_cc_CleanUp_0",
+        "Find": "global.op_use_gamemaker_audio)",
+        "Value": "csm_use_gamemaker_audio())",
+        "Type": 0
+    },
+    {
+        "Entry": "gml_Object_o_2024pause_Step_0",
+        "Find": "global.op_use_gamemaker_audio)",
+        "Value": "csm_use_gamemaker_audio())",
+        "Type": 0
+    },
+    {
         "Entry": "gml_Object_cc_CleanUp_0",
         "Value": "csm_chart_clear_source();",
         "Type": 3
